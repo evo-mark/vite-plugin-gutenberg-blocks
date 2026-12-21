@@ -33,7 +33,8 @@ export async function transform(
 	code: string,
 	id: string,
 	blockFile: WordpressBlockJson,
-	config: ResolvedConfig
+	config: ResolvedConfig,
+	entryDir = resolve(process.cwd(), "src"),
 ): Promise<string | { code: string; map: null } | void> {
 	const [filename] = id.split("?");
 	const isStylesheet = /\.(post|s)?css$/i.test(filename) === true;
@@ -41,8 +42,8 @@ export async function transform(
 
 	const result = await preprocessCSS(code, id, config);
 
-	// Vite ids use forward slashes on every platform, so normalise the src folder to match
-	const srcDir = normalizePath(resolve(process.cwd(), "src"));
+	// Vite ids use forward slashes on every platform, so normalise the entry folder to match
+	const srcDir = normalizePath(entryDir);
 	const outputPath = trimSlashes(normalizePath(filename).replace(srcDir, "")).replace(/\.(post|s)?css$/i, ".css");
 
 	const style = blockFile?.style ? wrapArray(blockFile.style) : [];

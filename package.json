@@ -9,7 +9,10 @@
 	"scripts": {
 		"build": "tsc",
 		"watch": "tsc --watch",
-		"prepublishOnly": "npm run build"
+		"prepublishOnly": "npm run build",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:coverage": "vitest run --coverage"
 	},
 	"bin": {
 		"init": "./bin/initEnvironment.js",
@@ -44,7 +47,9 @@
 		"@types/grecaptcha": "^3.0.9",
 		"@types/node": "^26.6.5",
 		"@vitejs/plugin-react": "^6.1.2",
-		"sass": "^1.105.0"
+		"@vitest/coverage-v8": "^5.1.2",
+		"sass": "^1.105.0",
+		"vitest": "^5.1.2"
 	},
 	"optionalDependencies": {
 		"sass": "^1.92.0"

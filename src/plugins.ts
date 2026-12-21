@@ -1,27 +1,25 @@
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import react from "@vitejs/plugin-react";
-import { resolve, sep } from "node:path";
+import { resolve } from "node:path";
+import { resolveBlockPaths } from "./paths.js";
 
 /* *********************************************
  * External plugins required for the build process
  * ******************************************* */
 
-const pwd = process.cwd();
-const block = pwd.split(sep).pop();
-
-const generatePlugins = ({ outDir = null } = {}) => {
+const generatePlugins = ({ entryDir = resolveBlockPaths().entryDir }: { entryDir?: string } = {}) => {
 	const pluginCopy = viteStaticCopy({
 		silent: true,
 		targets: [
 			// Since they're not imported into the bundle, we need to copy these files manually
 			{
-				src: resolve(pwd, "src/block.json"),
+				src: resolve(entryDir, "block.json"),
 				dest: ".",
 				// v4 keeps the source folders by default, but WordPress expects these at the block root
 				rename: { stripBase: true },
 			},
 			{
-				src: resolve(pwd, "src/*.php"),
+				src: resolve(entryDir, "*.php"),
 				dest: ".",
 				rename: { stripBase: true },
 			},

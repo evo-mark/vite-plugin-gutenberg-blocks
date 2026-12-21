@@ -1,4 +1,5 @@
-import { resolve, sep } from "node:path";
+import { resolve } from "node:path";
+import { resolveBlockPaths, type BlockPaths } from "./paths.js";
 
 /**
  * config
@@ -7,22 +8,21 @@ import { resolve, sep } from "node:path";
  *
  * @see https://vitejs.dev/guide/api-plugin.html#config
  */
-export const config = ({ outDir = null, blockFile = null } = {}) => {
-	const pwd = process.cwd();
-	const block = pwd.split(sep).pop();
+export const config = ({ outDir = null, paths = resolveBlockPaths() }: { outDir?: string | null; paths?: BlockPaths } = {}) => {
+	const { cwd, entryDir, blockName } = paths;
 
 	return {
 		define: { "process.env.NODE_ENV": `"${process.env.NODE_ENV}"` },
 		build: {
 			lib: {
-				entry: resolve(pwd, "src/index.jsx"),
+				entry: resolve(entryDir, "index.jsx"),
 				name: "index",
 				formats: ["iife"],
 				fileName: () => "index.js",
 				// Where Vite bundles any stylesheets not declared in block.json
 				cssFileName: "index",
 			},
-			outDir: outDir ? outDir + block : resolve(pwd, "../../../build/" + block),
+			outDir: outDir ? outDir + blockName : resolve(cwd, "../../../build/" + blockName),
 			rollupOptions: {},
 			target: "es2020",
 			minify: true,

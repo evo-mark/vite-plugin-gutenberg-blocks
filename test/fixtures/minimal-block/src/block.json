@@ -1,0 +1,7 @@
+{
+	"apiVersion": 3,
+	"name": "test/minimal-block",
+	"title": "Minimal Block",
+	"category": "test-blocks",
+	"editorScript": "file:./index.js"
+}

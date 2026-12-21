@@ -4,3 +4,4 @@ dist
 build
 testing
 /test/example/build
+coverage

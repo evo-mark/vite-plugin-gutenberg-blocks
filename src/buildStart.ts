@@ -4,10 +4,15 @@ import { generateFileHash, generatePhpAssetFile, extractFilenameWithoutExtension
 import { external, wordpressMatch, toWpGlobal, toHandle } from "./outputOptions.js";
 import { build as esBuild } from "esbuild";
 import { resolve } from "node:path";
+import { toRelative } from "./paths.js";
 
 const normaliseArray = (source: unknown) => (Array.isArray(source) ? source : [source]);
 
-export async function sideload(blockJson: WordpressBlockJson, outputDirectory: string) {
+export async function sideload(
+	blockJson: WordpressBlockJson,
+	outputDirectory: string,
+	entryDir = resolve(process.cwd(), "src"),
+) {
 	// Load the block.json options for "script" (frontend/backend) and "viewScript" (frontend)
 	const viewScript = blockJson?.viewScript ?? [];
 	const standardScript = blockJson?.script ?? [];
@@ -24,12 +29,17 @@ export async function sideload(blockJson: WordpressBlockJson, outputDirectory: s
 		});
 
 	for (const script of concatScripts) {
-		const scriptPath = resolve(`${process.cwd()}/src/${script}`);
+		const scriptPath = resolve(entryDir, script);
+		// The script as esbuild's metafile lists it, relative to the working directory
+		const scriptInput = toRelative(scriptPath);
 		// Vite won't track this file for watching, so we'll add a manual watcher
-		this.addWatchFile("./src/" + script);
+		this.addWatchFile("./" + scriptInput);
 		const wpImports = new Set<string>();
 		// Build the script as a sideloaded file that isn't injected into the main bundle
 		const result = await esBuild({
+			// esbuild otherwise uses the working directory from when it was first imported, which breaks the
+			// relative paths in the metafile when several blocks are built from one process
+			absWorkingDir: process.cwd(),
 			entryPoints: [scriptPath],
 			outfile: outputDirectory + "/" + script,
 			platform: "browser",
@@ -71,7 +81,7 @@ export async function sideload(blockJson: WordpressBlockJson, outputDirectory: s
 		});
 
 		const bundledDependencies = Object.keys(result.metafile.inputs).filter((dep) => {
-			if (dep === "src/" + script) return false;
+			if (dep === scriptInput) return false;
 			if (/:/.test(dep)) return false;
 			else return true;
 		});

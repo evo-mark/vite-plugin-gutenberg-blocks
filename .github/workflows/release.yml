@@ -13,7 +13,7 @@ jobs:
   version:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,73 +42,99 @@ jobs:
     env:
       NEW_TAG: ${{ needs.version.outputs.new_tag }}
     steps:
-    - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-    - name: Bump package.json version
-      run: |
-        jq --tab --arg v "${NEW_TAG#v}" '.version = $v' package.json > package.json.tmp
-        mv package.json.tmp package.json
+      - name: Bump package.json version
+        run: |
+          jq --tab --arg v "${NEW_TAG#v}" '.version = $v' package.json > package.json.tmp
+          mv package.json.tmp package.json
 
-    - uses: pnpm/action-setup@v6
-      with:
-        run_install: false
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
 
-    - uses: actions/setup-node@v7
-      with:
-        node-version: 24
-        cache: pnpm
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
 
-    - name: Install dependencies
-      run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
-    - name: Build
-      run: pnpm run build
+      - name: Build
+        run: pnpm run build
 
-    - name: Commit version bump and build output
-      run: |
-        git config user.email "github@evomark.co.uk"
-        git config user.name "evoMark Action"
-        git add package.json dist
-        git diff --cached --quiet || git commit -m "Update version for release"
+      - name: Commit version bump and build output
+        run: |
+          git config user.email "github@evomark.co.uk"
+          git config user.name "evoMark Action"
+          git add package.json
+          git diff --cached --quiet || git commit -m "Update version for release"
 
-    - name: Tag and push
-      run: |
-        git tag "$NEW_TAG"
-        git push origin HEAD "$NEW_TAG"
+      - name: Tag and push
+        run: |
+          git tag "$NEW_TAG"
+          git push origin HEAD "$NEW_TAG"
 
   release:
-      runs-on: ubuntu-latest
-      needs: [version, write_version]
-      if: needs.version.outputs.bump != '' && needs.version.outputs.bump != 'none'
-      permissions:
-        contents: write
-      env:
-        NEW_TAG: ${{ needs.version.outputs.new_tag }}
-      steps:
-        - uses: actions/checkout@v7
-          with:
-            ref: ${{ needs.version.outputs.new_tag }}
-            fetch-depth: 0
+    runs-on: ubuntu-latest
+    needs: [version, write_version]
+    if: needs.version.outputs.bump != '' && needs.version.outputs.bump != 'none'
+    permissions:
+      contents: write
+    env:
+      NEW_TAG: ${{ needs.version.outputs.new_tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.new_tag }}
+          fetch-depth: 0
 
-        - name: Build changelog
-          id: changelog
-          run: |
-            prev_tag=$(git tag --sort=-creatordate | grep '^v' | grep -vxF "$NEW_TAG" | head -n 1 || true)
-            range="${prev_tag:+$prev_tag..}$NEW_TAG"
+      - name: Build changelog
+        id: changelog
+        run: |
+          prev_tag=$(git tag --sort=-creatordate | grep '^v' | grep -vxF "$NEW_TAG" | head -n 1 || true)
+          range="${prev_tag:+$prev_tag..}$NEW_TAG"
 
-            log=$(git log "$range" --pretty=format:"%s" \
-              | grep -v "Update version for release" \
-              | sed -E 's/\s*(#patch|#minor|#major)\b//g' || true)
+          log=$(git log "$range" --pretty=format:"%s" \
+            | grep -v "Update version for release" \
+            | sed -E 's/\s*(#patch|#minor|#major)\b//g' || true)
 
-            {
-              echo "log<<EOF"
-              echo "$log"
-              echo "EOF"
-            } >> "$GITHUB_OUTPUT"
+          {
+            echo "log<<EOF"
+            echo "$log"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
-        - name: Create GitHub release
-          uses: softprops/action-gh-release@v3
-          with:
-            tag_name: ${{ env.NEW_TAG }}
-            name: Release ${{ env.NEW_TAG }}
-            body: ${{ steps.changelog.outputs.log }}
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.NEW_TAG }}
+          name: Release ${{ env.NEW_TAG }}
+          body: ${{ steps.changelog.outputs.log }}
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: [version, release]
+    if: needs.version.outputs.bump != '' && needs.version.outputs.bump != 'none'
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.new_tag }}
+
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: npm publish
