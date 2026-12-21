@@ -196,7 +196,7 @@ importers:
         version: 6.1.2(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(sass@1.105.1))
     optionalDependencies:
       sass:
-        specifier: ^1.105.1
+        specifier: ^1.92.0
         version: 1.105.1
 
 packages:
